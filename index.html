@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Truth or Dare – Just Us</title>
+<style>
+  :root {
+    --bg: #2a0f1e;
+    --bg2: #4a1330;
+    --card: #fff4ec;
+    --ink: #3a1024;
+    --truth: #e8a33d;
+    --dare: #d6336c;
+    --soft: #f3cfd9;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: Georgia, "Times New Roman", serif;
+    color: var(--soft);
+    background: radial-gradient(circle at 50% 0%, var(--bg2), var(--bg) 70%) fixed;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 28px 18px 40px;
+  }
+  h1 { font-size: clamp(2rem, 8vw, 3.2rem); margin: 0 0 6px; font-weight: normal; letter-spacing: .5px; text-align: center; }
+  .sub { margin: 0 0 26px; opacity: .8; font-style: italic; text-align: center; }
+  .card {
+    width: 100%; max-width: 440px; min-height: 240px;
+    background: var(--card); color: var(--ink);
+    border-radius: 22px; padding: 32px 26px;
+    display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
+    box-shadow: 0 18px 40px rgba(0,0,0,.45);
+    border-top: 8px solid var(--soft);
+    transition: border-color .3s;
+  }
+  .card.truth { border-top-color: var(--truth); }
+  .card.dare { border-top-color: var(--dare); }
+  .kind { font-size: 1rem; margin-bottom: 14px; font-style: italic; opacity: .7; }
+  .text { font-size: clamp(1.3rem, 5.5vw, 1.7rem); line-height: 1.4; margin: 0; }
+  .card.pop { animation: pop .35s ease; }
+  @keyframes pop { from { transform: scale(.94); opacity: .4; } to { transform: scale(1); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .card.pop { animation: none; } }
+  .buttons { display: flex; gap: 14px; width: 100%; max-width: 440px; margin-top: 22px; }
+  button {
+    font: inherit; font-size: 1.15rem; cursor: pointer; border: 0; border-radius: 14px;
+    padding: 16px 10px; flex: 1; color: #fff;
+  }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  #truthBtn { background: var(--truth); color: #3a1a00; }
+  #dareBtn { background: var(--dare); }
+  button:disabled { opacity: .35; cursor: not-allowed; }
+  .left { margin-top: 18px; display: flex; gap: 26px; font-size: .95rem; }
+  .reset { margin-top: 26px; flex: none; background: transparent; border: 1px solid var(--soft); color: var(--soft); padding: 10px 18px; font-size: .95rem; }
+</style>
+</head>
+<body>
+  <h1>Truth or Dare</h1>
+  <p class="sub">Just the two of us. No skipping, no lying.</p>
+
+  <div class="card" id="card" aria-live="polite">
+    <div class="kind" id="kind">Ready?</div>
+    <p class="text" id="text">Pick Truth or Dare to begin.</p>
+  </div>
+
+  <div class="buttons">
+    <button id="truthBtn">Truth</button>
+    <button id="dareBtn">Dare</button>
+  </div>
+
+  <div class="left">
+    <span id="truthLeft"></span>
+    <span id="dareLeft"></span>
+  </div>
+
+  <button class="reset" id="resetBtn">Start over</button>
+
+<script>
+  const TRUTHS = [
+    "What was your first impression of me?",
+    "Have you ever been jealous of someone in my life?",
+    "If we broke up, what would you miss the most?",
+    "What's one thing you would change about me?",
+    "Have you ever imagined life without me?",
+    "What's one thing I do that always turns your mood flirty?",
+    "What nickname would you give me if no one else could hear it?",
+    "What's your favourite kind of kiss?",
+    "What does your heart truly need from me?",
+    "Do you feel safe within our shared love?",
+    "What is the one dream you never tell anyone?",
+    "How has our bond changed your whole life?",
+    "If I lost everything, would you still love me?",
+    "What one thing about me would you never want to change?",
+    "What would you do if someone tried to flirt with me?",
+    "What are you wearing inside your shirt?",
+    "Have I ever come into your dreams?",
+    "Have you ever had dirty thoughts about me?",
+    "Would you prefer an unexpected kiss or a planned one?",
+    "What would you do if anyone tried to flirt with you?"
+  ];
+
+  const DARES = [
+    "Pretend to propose to me.",
+    "Give me your social media password.",
+    "Write a mini love message in one line.",
+    "Change your profile pic to something I choose for 24 hours.",
+    "Describe me in 3 emojis only.",
+    "Flirt with me in chat like we are strangers meeting online.",
+    "Send the GIF that describes your feelings for me right now.",
+    "Say something dirty in a cheesy voice.",
+    "Dance to a song that I choose.",
+    "Sing a song.",
+    "Let me give you a 10 minute makeover.",
+    "Tell me your fantasy in one sentence.",
+    "Make a video confession of your love.",
+    "Send your partner a spicy voice note.",
+    "Do anything the other partner asks for 5 minutes.",
+    "Text me something you would only say in private.",
+    "Act out the beginning of your wildest fantasy with me.",
+    "Send me a wild selfie.",
+    "Let me choose your hairstyle for 24 hours.",
+    "Do your best striptease, slowly, as much as you are comfortable."
+  ];
+
+  const KEY = "tod-left-v1";
+  let left = { truth: TRUTHS.slice(), dare: DARES.slice() };
+
+  // Remember what's been used if the page is refreshed (safe if storage is unavailable)
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    if (saved && Array.isArray(saved.truth) && Array.isArray(saved.dare)) {
+      left = {
+        truth: saved.truth.filter(t => TRUTHS.includes(t)),
+        dare: saved.dare.filter(d => DARES.includes(d))
+      };
+    }
+  } catch (e) {}
+
+  const $ = id => document.getElementById(id);
+  const card = $("card"), kind = $("kind"), text = $("text");
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(left)); } catch (e) {}
+  }
+
+  function updateCounts() {
+    $("truthLeft").textContent = "Truths left: " + left.truth.length;
+    $("dareLeft").textContent = "Dares left: " + left.dare.length;
+    $("truthBtn").disabled = left.truth.length === 0;
+    $("dareBtn").disabled = left.dare.length === 0;
+  }
+
+  function draw(type) {
+    const pool = left[type];
+    if (!pool.length) return;
+    const i = Math.floor(Math.random() * pool.length);
+    const item = pool.splice(i, 1)[0]; // removed so it never repeats
+    card.className = "card " + type;
+    void card.offsetWidth;
+    card.classList.add("pop");
+    kind.textContent = type === "truth" ? "Truth" : "Dare";
+    text.textContent = item;
+    save();
+    updateCounts();
+    if (!left.truth.length && !left.dare.length) {
+      setTimeout(() => { kind.textContent = "That's everything"; }, 0);
+    }
+  }
+
+  $("truthBtn").addEventListener("click", () => draw("truth"));
+  $("dareBtn").addEventListener("click", () => draw("dare"));
+  $("resetBtn").addEventListener("click", () => {
+    if (!window.confirm("Bring all the questions back?")) return;
+    left = { truth: TRUTHS.slice(), dare: DARES.slice() };
+    card.className = "card";
+    kind.textContent = "Ready?";
+    text.textContent = "Pick Truth or Dare to begin.";
+    save();
+    updateCounts();
+  });
+
+  updateCounts();
+</script>
+</body>
+</html>
